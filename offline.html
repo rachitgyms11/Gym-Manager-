@@ -36,7 +36,7 @@ button,.btn{font:inherit;font-weight:650;border:0;border-radius:10px;padding:11p
 .stats{display:flex;gap:10px}
 .stats .card{flex:1;margin:0}
 .lab{color:var(--mute);font-size:14px}
-input[type=text],input[type=tel],input[type=number],input[type=password]{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:8px}
+input[type=text],input[type=tel],input[type=number],input[type=password],input[type=date]{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:8px}
 label.chk{display:flex;align-items:center;gap:10px;margin-top:10px}
 input[type=checkbox]{width:26px;height:26px;accent-color:var(--navy);flex:none}
 .att{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;cursor:pointer}
@@ -74,7 +74,7 @@ const diff=(a,b)=>Math.round((dt(a)-dt(b))/864e5);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=s=>dt(s).toLocaleDateString("en-IN",{day:"numeric",month:"short"});
 
-let D=null,unlocked=false,tab="members",showForm=false,exitId=null,eraseAsk=false,skipW=null,toastT;
+let D=null,unlocked=false,tab="members",showForm=false,exitId=null,editId=null,eraseAsk=false,skipW=null,toastT;
 try{D=JSON.parse(localStorage.getItem(K))}catch(e){}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){toast("Could not save. Free some phone storage.")}};
 function toast(t){clearTimeout(toastT);const o=$(".toast");if(o)o.remove();const e=document.createElement("div");e.className="toast";e.textContent=t;document.body.appendChild(e);toastT=setTimeout(()=>e.remove(),2200)}
@@ -148,8 +148,13 @@ function exitMember(id){D.members=D.members.filter(m=>m.id!==id);for(const d in 
 function addMember(){
   const name=$("#fn").value.trim(),phone=$("#fp").value.trim(),fee=Math.round(+$("#ff").value);
   if(!name||phone.replace(/\D/g,"").length<10||!(fee>0)){toast("Fill name, 10-digit mobile and fee");return}
-  D.members.push({id:D.nid++,name,phone,fee,paidUpto:$("#fpaid").checked?addMonth(today()):addDays(today(),-1)});
+  D.members.push({id:D.nid++,name,phone,fee,paidUpto:$("#fd").value||addMonth(today())});
   showForm=false;save();toast("Member added");render();
+}
+function saveEdit(id){
+  const m=D.members.find(x=>x.id===id),name=$("#en").value.trim(),phone=$("#ep").value.trim(),fee=Math.round(+$("#ef").value),pu=$("#ed").value;
+  if(!name||phone.replace(/\D/g,"").length<10||!(fee>0)||!pu){toast("Fill name, 10-digit mobile, fee and date");return}
+  m.name=name;m.phone=phone;m.fee=fee;m.paidUpto=pu;editId=null;save();toast("Member updated");render();
 }
 function toggleAtt(id){const T=today(),a=D.att[T]||(D.att[T]=[]),i=a.indexOf(id);i<0?a.push(id):a.splice(i,1);save();render()}
 
@@ -160,14 +165,19 @@ function viewMembers(){
   if(due)h+='<div class="card warn"><b>Backup is due</b><p class="sub" style="margin:4px 0 8px">Save a copy so your data is safe if the phone is lost.</p><button class="primary small" onclick="go(\'backup\')">Backup now</button></div>';
   h+='<div class="stats"><div class="card"><div class="big">'+N+'</div><div class="lab">Active members</div></div><div class="card"><div class="big" style="color:var(--bad)">'+D.members.filter(m=>!isPaid(m)).length+'</div><div class="lab">Fees unpaid</div></div></div>';
   h+='<button class="primary" style="width:100%;margin:12px 0" onclick="showForm=!showForm;render()">'+(showForm?"Cancel":"+ New member joined")+'</button>';
-  if(showForm)h+='<div class="card"><b>New member</b><input id="fn" type="text" placeholder="Name"><input id="fp" type="tel" placeholder="Mobile / WhatsApp number"><input id="ff" type="number" placeholder="Monthly fee in ₹" value="1000"><label class="chk"><input type="checkbox" id="fpaid" checked> Fees paid now</label><button class="primary" style="width:100%;margin-top:12px" onclick="addMember()">Save member</button></div>';
+  if(showForm)h+='<div class="card"><b>New member</b><input id="fn" type="text" placeholder="Name"><input id="fp" type="tel" placeholder="Mobile / WhatsApp number"><input id="ff" type="number" placeholder="Monthly fee in ₹" value="1000"><div class="lab" style="margin-top:12px">Fees valid until</div><input id="fd" type="date" value="'+addMonth(today())+'"><div class="sub" style="margin:6px 0 0">Pick an older date if the member has not paid. The WhatsApp reminder shows 5 days after this date.</div><button class="primary" style="width:100%;margin-top:12px" onclick="addMember()">Save member</button></div>';
   if(!N)h+='<div class="empty">No members yet. Tap New member joined.</div>';
   D.members.forEach((m,i)=>{
+    if(editId===m.id){h+=editCard(m);return}
     h+='<div class="card"><div class="row"><div class="no">'+(i+1)+'</div><div class="grow"><div class="name">'+esc(m.name)+'</div><div class="phone">'+esc(m.phone)+'</div></div>'+badge(m)+'</div><div class="actions">'+waBtn(m);
+    h+='<button class="ghost small" onclick="editId='+m.id+';exitId=null;showForm=false;render()">Edit</button>';
     h+=exitId===m.id?'<button class="danger small" onclick="exitMember('+m.id+')">Yes, remove</button><button class="ghost small" onclick="exitId=null;render()">No</button>':'<button class="ghost small" onclick="exitId='+m.id+';render()">Member exit</button>';
     h+='</div></div>';
   });
   return h;
+}
+function editCard(m){
+  return '<div class="card"><b>Edit member</b><input id="en" type="text" placeholder="Name" value="'+esc(m.name)+'"><input id="ep" type="tel" placeholder="Mobile / WhatsApp number" value="'+esc(m.phone)+'"><input id="ef" type="number" placeholder="Monthly fee in \u20B9" value="'+m.fee+'"><div class="lab" style="margin-top:12px">Fees valid until</div><input id="ed" type="date" value="'+m.paidUpto+'"><div class="actions" style="padding-left:0"><button class="primary small" onclick="saveEdit('+m.id+')">Save changes</button><button class="ghost small" onclick="editId=null;render()">Cancel</button></div></div>';
 }
 function viewFees(){
   const un=D.members.filter(m=>!isPaid(m)),pd=D.members.filter(isPaid),sum=un.reduce((a,m)=>a+m.fee,0);
@@ -213,7 +223,7 @@ function render(){
   $("#tabs").innerHTML=T.map(t=>'<button class="'+(tab===t[0]?"act":"")+'" onclick="go(\''+t[0]+'\')"><div style="font-size:20px">'+t[1]+'</div>'+t[2]+'</button>').join("");
   window.scrollTo(0,y);
 }
-function go(t){tab=t;showForm=false;exitId=null;render();window.scrollTo(0,0)}
+function go(t){tab=t;showForm=false;exitId=null;editId=null;render();window.scrollTo(0,0)}
 show();
 try{if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")}catch(e){}
 </script>
