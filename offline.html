@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Gym Manager</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f3a5f">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f2f4f7;--card:#fff;--ink:#16212c;--mute:#667585;--line:#dde3ea;--navy:#1f3a5f;--navyt:#fff;--ok:#16874a;--okbg:#dff3e7;--bad:#c93232;--badbg:#fbe3e3;--wa:#1faa55;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -212,6 +215,7 @@ function render(){
 }
 function go(t){tab=t;showForm=false;exitId=null;render();window.scrollTo(0,0)}
 show();
+try{if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")}catch(e){}
 </script>
 </body>
 </html>
