@@ -69,7 +69,7 @@ const iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const today=()=>iso(new Date());
 const dt=s=>new Date(s+"T00:00:00");
 const addDays=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return iso(d)};
-const addMonth=s=>{const d=dt(s);d.setMonth(d.getMonth()+1);return iso(d)};
+const addMonth=s=>{const d=dt(s),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return iso(d)};
 const diff=(a,b)=>Math.round((dt(a)-dt(b))/864e5);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=s=>dt(s).toLocaleDateString("en-IN",{day:"numeric",month:"short"});
