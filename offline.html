@@ -36,7 +36,7 @@ button,.btn{font:inherit;font-weight:650;border:0;border-radius:10px;padding:11p
 .stats{display:flex;gap:10px}
 .stats .card{flex:1;margin:0}
 .lab{color:var(--mute);font-size:14px}
-input[type=text],input[type=tel],input[type=number],input[type=password],input[type=date]{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:8px}
+input[type=text],input[type=tel],input[type=number],input[type=password],input[type=date],input[type=search]{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:8px}
 label.chk{display:flex;align-items:center;gap:10px;margin-top:10px}
 input[type=checkbox]{width:26px;height:26px;accent-color:var(--navy);flex:none}
 .att{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;cursor:pointer}
@@ -74,7 +74,7 @@ const diff=(a,b)=>Math.round((dt(a)-dt(b))/864e5);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=s=>dt(s).toLocaleDateString("en-IN",{day:"numeric",month:"short"});
 
-let D=null,unlocked=false,tab="members",showForm=false,exitId=null,editId=null,eraseAsk=false,skipW=null,toastT;
+let D=null,unlocked=false,tab="members",showForm=false,exitId=null,editId=null,q="",eraseAsk=false,skipW=null,toastT;
 try{D=JSON.parse(localStorage.getItem(K))}catch(e){}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){toast("Could not save. Free some phone storage.")}};
 function toast(t){clearTimeout(toastT);const o=$(".toast");if(o)o.remove();const e=document.createElement("div");e.className="toast";e.textContent=t;document.body.appendChild(e);toastT=setTimeout(()=>e.remove(),2200)}
@@ -159,6 +159,14 @@ function saveEdit(id){
 function toggleAtt(id){const T=today(),a=D.att[T]||(D.att[T]=[]),i=a.indexOf(id);i<0?a.push(id):a.splice(i,1);save();render()}
 
 /* ---------- screens ---------- */
+const sk=m=>esc((m.name+" "+m.phone).toLowerCase());
+function searchBox(){return '<input id="srch" type="search" placeholder="Search by name or number" value="'+esc(q)+'" oninput="setQ(this.value)"><div class="empty" id="nm" style="display:none">No member found</div>'}
+function setQ(v){q=v;applyQ()}
+function applyQ(){
+  const t=q.trim().toLowerCase();let n=0,all=0;
+  document.querySelectorAll("[data-s]").forEach(e=>{all++;const ok=!t||e.dataset.s.includes(t);e.style.display=ok?"":"none";if(ok)n++});
+  const nm=$("#nm");if(nm)nm.style.display=(t&&all&&!n)?"":"none";
+}
 function viewMembers(){
   const N=D.members.length,lb=D.lastBackup,due=N>0&&(!lb||diff(today(),lb)>7);
   let h='<div class="row"><div class="grow"><h1>'+esc(D.gym)+'</h1><p class="sub">Member register</p></div><button class="ghost small" onclick="lock()">Lock</button></div>';
@@ -167,9 +175,10 @@ function viewMembers(){
   h+='<button class="primary" style="width:100%;margin:12px 0" onclick="showForm=!showForm;render()">'+(showForm?"Cancel":"+ New member joined")+'</button>';
   if(showForm)h+='<div class="card"><b>New member</b><input id="fn" type="text" placeholder="Name"><input id="fp" type="tel" placeholder="Mobile / WhatsApp number"><input id="ff" type="number" placeholder="Monthly fee in ₹" value="1000"><div class="lab" style="margin-top:12px">Fees valid until</div><input id="fd" type="date" value="'+addMonth(today())+'"><div class="sub" style="margin:6px 0 0">Pick an older date if the member has not paid. The WhatsApp reminder shows 5 days after this date.</div><button class="primary" style="width:100%;margin-top:12px" onclick="addMember()">Save member</button></div>';
   if(!N)h+='<div class="empty">No members yet. Tap New member joined.</div>';
+  if(N)h+=searchBox();
   D.members.forEach((m,i)=>{
     if(editId===m.id){h+=editCard(m);return}
-    h+='<div class="card"><div class="row"><div class="no">'+(i+1)+'</div><div class="grow"><div class="name">'+esc(m.name)+'</div><div class="phone">'+esc(m.phone)+'</div></div>'+badge(m)+'</div><div class="actions">'+waBtn(m);
+    h+='<div class="card" data-s="'+sk(m)+'"><div class="row"><div class="no">'+(i+1)+'</div><div class="grow"><div class="name">'+esc(m.name)+'</div><div class="phone">'+esc(m.phone)+'</div></div>'+badge(m)+'</div><div class="actions">'+waBtn(m);
     h+='<button class="ghost small" onclick="editId='+m.id+';exitId=null;showForm=false;render()">Edit</button>';
     h+=exitId===m.id?'<button class="danger small" onclick="exitMember('+m.id+')">Yes, remove</button><button class="ghost small" onclick="exitId=null;render()">No</button>':'<button class="ghost small" onclick="exitId='+m.id+';render()">Member exit</button>';
     h+='</div></div>';
@@ -181,18 +190,18 @@ function editCard(m){
 }
 function viewFees(){
   const un=D.members.filter(m=>!isPaid(m)),pd=D.members.filter(isPaid),sum=un.reduce((a,m)=>a+m.fee,0);
-  let h='<h1>Fees</h1><p class="sub">Pending amount: <b>₹'+sum+'</b></p><h2 style="color:var(--bad)">Unpaid ('+un.length+')</h2>';
+  let h='<h1>Fees</h1><p class="sub">Pending amount: <b>₹'+sum+'</b></p>'+(D.members.length?searchBox():"")+'<h2 style="color:var(--bad)">Unpaid ('+un.length+')</h2>';
   if(!un.length)h+='<div class="empty">Everyone has paid. 🎉</div>';
-  un.forEach(m=>{h+='<div class="card"><div class="name">'+esc(m.name)+'</div><div class="phone">₹'+m.fee+' · due since '+fmt(m.paidUpto)+' ('+over(m)+' days)</div><div class="actions" style="padding-left:0"><button class="primary small" onclick="markPaid('+m.id+')">Mark paid</button>'+waBtn(m)+'</div></div>'});
+  un.forEach(m=>{h+='<div class="card" data-s="'+sk(m)+'"><div class="name">'+esc(m.name)+'</div><div class="phone">₹'+m.fee+' · due since '+fmt(m.paidUpto)+' ('+over(m)+' days)</div><div class="actions" style="padding-left:0"><button class="primary small" onclick="markPaid('+m.id+')">Mark paid</button>'+waBtn(m)+'</div></div>'});
   h+='<h2 style="color:var(--ok)">Paid ('+pd.length+')</h2>';
-  pd.forEach(m=>{h+='<div class="card"><div class="row"><div class="grow"><div class="name">'+esc(m.name)+'</div><div class="phone">₹'+m.fee+' · paid until '+fmt(m.paidUpto)+'</div></div>'+badge(m)+'</div></div>'});
+  pd.forEach(m=>{h+='<div class="card" data-s="'+sk(m)+'"><div class="row"><div class="grow"><div class="name">'+esc(m.name)+'</div><div class="phone">₹'+m.fee+' · paid until '+fmt(m.paidUpto)+'</div></div>'+badge(m)+'</div></div>'});
   return h;
 }
 function viewAtt(){
   const T=today(),a=D.att[T]||[];
   let h='<h1>Attendance</h1><p class="sub">'+dt(T).toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long"})+' · Present: <b>'+a.length+' of '+D.members.length+'</b></p>';
-  if(!D.members.length)h+='<div class="empty">Add members first.</div>';
-  D.members.forEach((m,i)=>{const on=a.includes(m.id);h+='<div class="att'+(on?" on":"")+'" onclick="toggleAtt('+m.id+')"><input type="checkbox" '+(on?"checked":"")+' tabindex="-1"><div class="no">'+(i+1)+'</div><div class="name grow">'+esc(m.name)+'</div></div>'});
+  if(!D.members.length)h+='<div class="empty">Add members first.</div>';else h+=searchBox();
+  D.members.forEach((m,i)=>{const on=a.includes(m.id);h+='<div class="att'+(on?" on":"")+'" data-s="'+sk(m)+'" onclick="toggleAtt('+m.id+')"><input type="checkbox" '+(on?"checked":"")+' tabindex="-1"><div class="no">'+(i+1)+'</div><div class="name grow">'+esc(m.name)+'</div></div>'});
   return h;
 }
 function viewChart(){
@@ -217,13 +226,13 @@ function viewBackup(){
 }
 function render(){
   const v={members:viewMembers,fees:viewFees,att:viewAtt,chart:viewChart,backup:viewBackup},y=window.scrollY;
-  $("#app").innerHTML=v[tab]();
+  $("#app").innerHTML=v[tab]();applyQ();
   const T=[["members","👥","Members"],["fees","₹","Fees"],["att","✅","Attendance"],["chart","📊","Chart"],["backup","💾","Backup"]];
   $("#tabs").style.display="flex";
   $("#tabs").innerHTML=T.map(t=>'<button class="'+(tab===t[0]?"act":"")+'" onclick="go(\''+t[0]+'\')"><div style="font-size:20px">'+t[1]+'</div>'+t[2]+'</button>').join("");
   window.scrollTo(0,y);
 }
-function go(t){tab=t;showForm=false;exitId=null;editId=null;render();window.scrollTo(0,0)}
+function go(t){tab=t;showForm=false;exitId=null;editId=null;q="";render();window.scrollTo(0,0)}
 show();
 try{if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")}catch(e){}
 </script>
